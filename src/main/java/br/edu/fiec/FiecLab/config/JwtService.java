@@ -1,5 +1,6 @@
 package br.edu.fiec.FiecLab.config;
 
+import br.edu.fiec.FiecLab.Features.User.Models.Entities.User;
 import org.springframework.beans.factory.annotation.Value;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -55,8 +56,15 @@ public class JwtService {
             Map<String, Object> extraClaims,
             UserDetails userDetails
     ) {
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+        // papel do usuário (ROLE_SUPER_ADMIN, ROLE_ADMIN ou CLIENTE): o front usa
+        // para liberar o painel de administrador
+        if (userDetails instanceof User user && user.getPosition() != null) {
+            claims.put("role", user.getPosition().name());
+        }
+
         return Jwts.builder()
-                .setClaims(extraClaims)
+                .setClaims(claims)
                 .setSubject(userDetails.getUsername())
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(

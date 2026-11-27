@@ -49,8 +49,8 @@ public class SuperAdminInitializer implements ApplicationRunner {
 
         User user = userRepository.findByEmail(email).orElse(null);
         if (user != null) {
-            if (user.getPosition() != Role.SUADMIN) {
-                user.setPosition(Role.SUADMIN);
+            if (user.getPosition() != Role.ROLE_SUPER_ADMIN) {
+                user.setPosition(Role.ROLE_SUPER_ADMIN);
                 userRepository.save(user);
                 log.info("Usuário {} promovido a SUPER_ADMIN.", email);
             }
@@ -67,7 +67,7 @@ public class SuperAdminInitializer implements ApplicationRunner {
         admin.setName("Super Admin");
         admin.setEmail(email);
         admin.setPassword(passwordEncoder.encode(password));
-        admin.setPosition(Role.SUADMIN);
+        admin.setPosition(Role.ROLE_SUPER_ADMIN);
         admin.setStatus(UserStatus.CONFIRMED);
         userRepository.save(admin);
         log.info("SUPER_ADMIN {} criado.", email);

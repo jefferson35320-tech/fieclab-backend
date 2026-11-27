@@ -71,7 +71,7 @@ public class UserServiceImpl implements UserService {
 
     /**
      * Cria usuários a partir de um CSV com cabeçalho. Colunas (por nome, em qualquer ordem):
-     * name, email, password (obrigatórias), position (opcional: ADMIN, SUADMIN/SUPER_ADMIN ou CLIENTE;
+     * name, email, password (obrigatórias), position (opcional: CLIENTE, ROLE_ADMIN ou ROLE_SUPER_ADMIN;
      * padrão CLIENTE) e status (opcional: NOT_CONFIRMED ou CONFIRMED; padrão NOT_CONFIRMED).
      * Uma coluna "id" é ignorada, pois o id é gerado pelo banco.
      * O arquivo é validado por inteiro antes de salvar: se alguma linha tiver erro, nada é criado.
@@ -172,19 +172,12 @@ public class UserServiceImpl implements UserService {
     }
 
     private static Role parseRole(String value, int lineNumber) {
-        if (value == null) {
-            return Role.CLIENTE;
-        }
-        String normalized = value.trim().toUpperCase().replaceFirst("^ROLE_", "");
-        if (normalized.equals("SUPER_ADMIN")) {
-            return Role.SUADMIN;
-        }
         try {
-            return Role.valueOf(normalized);
+            return Role.from(value);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(
                     "Linha " + lineNumber + ": position inválida '" + value
-                            + "' (use CLIENTE, ADMIN ou SUPER_ADMIN).");
+                            + "' (use CLIENTE, ROLE_ADMIN ou ROLE_SUPER_ADMIN).");
         }
     }
 

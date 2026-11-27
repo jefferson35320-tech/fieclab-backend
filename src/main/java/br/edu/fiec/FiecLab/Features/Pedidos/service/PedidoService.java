@@ -93,6 +93,8 @@ public class PedidoService {
 
             Pedido pedido = new Pedido();
             pedido.setUsuarioId(usuario.getId());
+            pedido.setUsuarioNome(usuario.getName());
+            pedido.setUsuarioEmail(usuario.getEmail());
             pedido.setDataPedido(LocalDateTime.now());
             pedido.setStatus(StatusPedido.PENDENTE);
             pedido.setItens(itens);
@@ -247,7 +249,7 @@ public class PedidoService {
     }
 
     private boolean ehAdmin(User usuario) {
-        return usuario.getPosition() == Role.ADMIN;
+        return usuario.getPosition() != null && usuario.getPosition().isAdmin();
     }
 
     private void exigirAdmin(User usuario) {
@@ -274,6 +276,7 @@ public class PedidoService {
         List<ItemPedidoDTO> itens = p.getItens().stream()
                 .map(i -> new ItemPedidoDTO(i.getProdutoId(), i.getNome(), i.getQuantidade(), i.getPrecoUnitario()))
                 .toList();
-        return new PedidoDTO(p.getId(), p.getSenha(), p.getUsuarioId(), p.getDataPedido(), p.getValorTotal(), p.getStatus(), itens);
+        return new PedidoDTO(p.getId(), p.getSenha(), p.getUsuarioId(),
+                p.getUsuarioNome(), p.getUsuarioEmail(), p.getDataPedido(), p.getValorTotal(), p.getStatus(), itens);
     }
 }

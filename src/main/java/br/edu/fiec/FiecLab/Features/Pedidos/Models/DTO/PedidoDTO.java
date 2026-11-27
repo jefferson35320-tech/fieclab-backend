@@ -10,6 +10,8 @@ public record PedidoDTO(
         String id,
         String senha,
         String usuarioId,
+        String usuarioNome,
+        String usuarioEmail,
         LocalDateTime dataPedido,
         BigDecimal valorTotal,
         StatusPedido status,

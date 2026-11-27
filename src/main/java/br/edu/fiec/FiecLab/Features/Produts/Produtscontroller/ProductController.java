@@ -1,6 +1,9 @@
 package br.edu.fiec.FiecLab.Features.Produts.Produtscontroller;
 
+import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.AvaliacaoStatusDTO;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.AvaliarDTO;
+import br.edu.fiec.FiecLab.Features.User.Models.Entities.User;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.BaixaEstoqueDTO;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.ProductDTO;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.Entities.Categoria;
@@ -62,11 +65,21 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    /** Avalia o produto: só quem concluiu uma compra dele, uma vez por usuário. */
     @PostMapping("/{id}/avaliacoes")
     public ResponseEntity<ProductDTO> rate(
+            @AuthenticationPrincipal User usuario,
             @PathVariable String id,
             @Valid @RequestBody AvaliarDTO dto) {
-        return ResponseEntity.ok(service.rate(id, dto.estrelas()));
+        return ResponseEntity.ok(service.rate(id, dto.estrelas(), usuario));
+    }
+
+    /** Se o usuário logado pode avaliar o produto (e a nota, se já avaliou). */
+    @GetMapping("/{id}/avaliacoes/minha")
+    public ResponseEntity<AvaliacaoStatusDTO> minhaAvaliacao(
+            @AuthenticationPrincipal User usuario,
+            @PathVariable String id) {
+        return ResponseEntity.ok(service.avaliacaoStatus(id, usuario));
     }
 
     @PutMapping("/{id}")
@@ -177,13 +190,14 @@ public class ProductController {
     }
 
     @McpTool(name = "produto_avaliar",
-            description = "Registra uma avaliação de 0.5 a 5.0 estrelas para um produto e retorna o produto atualizado.",
+            description = "Registra a avaliação (0.5 a 5.0) do usuário autenticado. Só é aceita se ele tiver um pedido PAGO, ENVIADO ou ENTREGUE com o produto, e uma vez por produto.",
             annotations = @McpTool.McpAnnotations(title = "Avaliar produto",
                     readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false))
     public ProductDTO mcpRate(
             @McpToolParam(description = "Id do produto") String id,
             @McpToolParam(description = "Nota entre 0.5 e 5.0") double estrelas) {
-        return service.rate(id, McpSupport.validate(new AvaliarDTO(estrelas)).estrelas());
+        return service.rate(id, McpSupport.validate(new AvaliarDTO(estrelas)).estrelas(),
+                McpSupport.currentUser());
     }
 
     @McpTool(name = "produto_atualizar",

@@ -1,5 +1,6 @@
 package br.edu.fiec.FiecLab.config;
 
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -12,20 +13,29 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+
 import java.util.List;
+
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
+
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
     private final OAuth2SuccessHandler oauth2SuccessHandler;
+
+
 
 
     public SecurityConfig(
@@ -38,6 +48,7 @@ public class SecurityConfig {
         this.oauth2SuccessHandler = oauth2SuccessHandler;
     }
 
+
     /**
      * Cadeia exclusiva do Actuator (health para o Kubernetes e métricas para o Prometheus).
      * Avaliada ANTES da cadeia principal (@Order(1)), sem OAuth2 nem JWT.
@@ -46,6 +57,7 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain actuatorSecurityFilterChain(HttpSecurity http) throws Exception {
+
 
         http
                 .securityMatcher("/actuator/**")
@@ -58,22 +70,32 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 );
 
+
         return http.build();
     }
+
 
     /**
      * Cadeia principal da API (@Order(2)).
      */
     @Bean
     @Order(2)
+
+
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+
+
+        var pathMatcher = PathPatternRequestMatcher.withDefaults();
+
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
 
+
                 .cors(cors -> cors
                         .configurationSource(corsConfigurationSource())
                 )
+
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
@@ -90,48 +112,70 @@ public class SecurityConfig {
                                 "/swagger-ui.html"
                         ).permitAll()
 
+
                         // Importação de usuários por CSV: somente SUPER_ADMIN
                         .requestMatchers(HttpMethod.POST, "/users/csv").hasRole("SUPER_ADMIN")
 
+
                         .anyRequest().authenticated()
                 )
+
 
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
 
+
                 .authenticationProvider(authenticationProvider)
+
 
                 .addFilterBefore(
                         jwtAuthFilter,
                         UsernamePasswordAuthenticationFilter.class
                 )
-                .exceptionHandling(e -> e
-                        .defaultAuthenticationEntryPointFor(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                                request -> request.getRequestURI().startsWith("/api/")
-                        )
+                .exceptionHandling(exception -> exception
+// 1. Retorna 401 para o Android/Mobile e chamadas de API (/api/** ou com header Authorization / Accept: application/json)
+                                .defaultAuthenticationEntryPointFor(
+                                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                                        new OrRequestMatcher(
+                                                pathMatcher.matcher("/api/**"),
+                                                new RequestHeaderRequestMatcher("Authorization"),
+                                                new RequestHeaderRequestMatcher("Accept", "application/json")
+                                        )
+                                )
+// 2. Para acessos comuns pelo navegador (ex: localhost:8080), redireciona direto para o login do Google
+                                .defaultAuthenticationEntryPointFor(
+                                        new LoginUrlAuthenticationEntryPoint("/oauth2/authorization/google"),
+                                        pathMatcher.matcher("/api/**")
+                                )
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .successHandler(oauth2SuccessHandler)
                 );
 
+
         return http.build();
     }
+
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
+
         CorsConfiguration configuration = new CorsConfiguration();
+
 
         configuration.setAllowedOrigins(List.of("*"));
         configuration.setAllowedMethods(List.of("*"));
         configuration.setAllowedHeaders(List.of("*"));
 
+
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
 
+
         source.registerCorsConfiguration("/**", configuration);
+
 
         return source;
     }

@@ -1,6 +1,19 @@
 package br.edu.fiec.FiecLab.Features.Produts.Services;
 
+import br.edu.fiec.FiecLab.Features.Pedidos.Models.Entities.Pedido;
+import br.edu.fiec.FiecLab.Features.Pedidos.Models.Entities.StatusPedido;
+import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.AvaliacaoStatusDTO;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.EstoqueDTO;
+import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.Entities.Avaliacao;
+import br.edu.fiec.FiecLab.Features.Produts.Repositories.AvaliacaoRepository;
+import br.edu.fiec.FiecLab.Features.User.Models.Entities.User;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.Set;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.DTO.ProductDTO;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.Entities.CategoriaProduto;
 import br.edu.fiec.FiecLab.Features.Produts.ProdutsModel.Entities.Estoque;
@@ -37,12 +50,21 @@ import java.util.stream.Collectors;
 @Service
 public class ProductService {
 
+    /** Status de pedido que contam como "compra concluída" (já paga) para poder avaliar. */
+    static final Set<StatusPedido> COMPRA_CONCLUIDA =
+            EnumSet.of(StatusPedido.PAGO, StatusPedido.ENVIADO, StatusPedido.ENTREGUE);
+
     private final ProductRepository repository;
     private final S3StorageService storage;
+    private final AvaliacaoRepository avaliacaoRepository;
+    private final MongoTemplate mongoTemplate;
 
-    public ProductService(ProductRepository repository, S3StorageService storage) {
+    public ProductService(ProductRepository repository, S3StorageService storage,
+                          AvaliacaoRepository avaliacaoRepository, MongoTemplate mongoTemplate) {
         this.repository = repository;
         this.storage = storage;
+        this.avaliacaoRepository = avaliacaoRepository;
+        this.mongoTemplate = mongoTemplate;
     }
 
     public List<ProductDTO> parseAndSaveCsv(MultipartFile file) {
@@ -237,17 +259,66 @@ public class ProductService {
         );
     }
 
-    public ProductDTO rate(String id, double estrelas) {
+    /**
+     * Registra a avaliação do usuário. Só avalia quem tem um pedido com compra
+     * concluída (PAGO, ENVIADO ou ENTREGUE) contendo o produto, e uma vez por produto.
+     */
+    public ProductDTO rate(String id, double estrelas, User usuario) {
         // só aceita passos de 0.5
         if ((estrelas * 2) % 1 != 0) {
             throw new IllegalArgumentException("A avaliação deve ser em passos de 0.5 (ex.: 3, 3.5, 4).");
         }
+        if (usuario == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Entre na sua conta para avaliar.");
+        }
+        if (!repository.existsById(id)) {
+            throw new NoSuchElementException("Produto não encontrado: " + id);
+        }
+        if (!comprou(usuario, id)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Você só pode avaliar este produto depois que seu pedido com ele for pago.");
+        }
+
+        // grava primeiro o "voto": o índice único barra uma segunda avaliação
+        Avaliacao avaliacao = new Avaliacao();
+        avaliacao.setUsuarioId(usuario.getId());
+        avaliacao.setProdutoId(id);
+        avaliacao.setEstrelas(estrelas);
+        avaliacao.setDataAvaliacao(LocalDateTime.now());
+        try {
+            avaliacao = avaliacaoRepository.insert(avaliacao);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Você já avaliou este produto.");
+        }
 
         Product updated = repository.addRating(id, estrelas);
         if (updated == null) {
+            avaliacaoRepository.delete(avaliacao);
             throw new NoSuchElementException("Produto não encontrado: " + id);
         }
         return toDTO(updated);
+    }
+
+    /** Se o usuário pode avaliar o produto, se já avaliou e com qual nota. */
+    public AvaliacaoStatusDTO avaliacaoStatus(String id, User usuario) {
+        if (usuario == null) {
+            return new AvaliacaoStatusDTO(false, false, false, null);
+        }
+        Optional<Avaliacao> existente = avaliacaoRepository.findByUsuarioIdAndProdutoId(usuario.getId(), id);
+        boolean comprou = comprou(usuario, id);
+        return new AvaliacaoStatusDTO(
+                comprou && existente.isEmpty(),
+                existente.isPresent(),
+                comprou,
+                existente.map(Avaliacao::getEstrelas).orElse(null));
+    }
+
+    /** true se existe pedido do usuário, com compra concluída, que contém o produto. */
+    boolean comprou(User usuario, String produtoId) {
+        Query query = new Query(Criteria.where("usuarioId").is(usuario.getId())
+                .and("status").in(COMPRA_CONCLUIDA)
+                .and("itens.produtoId").is(produtoId));
+        return mongoTemplate.exists(query, Pedido.class);
     }
 
     private void applyDto(Product p, ProductDTO dto) {

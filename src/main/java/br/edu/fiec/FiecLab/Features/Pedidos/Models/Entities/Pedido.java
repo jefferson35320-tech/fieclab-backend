@@ -28,6 +28,13 @@ public class Pedido {
     @Field(name = "usuario_id", targetType = FieldType.OBJECT_ID)
     private String usuarioId;
 
+    // cópia do nome/e-mail do cliente no momento da compra (para o painel do admin)
+    @Field("usuario_nome")
+    private String usuarioNome;
+
+    @Field("usuario_email")
+    private String usuarioEmail;
+
     @Indexed(unique = true, sparse = true)
     private String senha;
 
