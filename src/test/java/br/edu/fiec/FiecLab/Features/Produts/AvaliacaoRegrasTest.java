@@ -16,7 +16,6 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -107,12 +106,12 @@ class AvaliacaoRegrasTest {
     @Test
     void statusInformaSePodeAvaliar() {
         comprou(true);
-        when(avaliacaoRepository.findByUsuarioIdAndProdutoId("u1", "prod")).thenReturn(Optional.empty());
+        when(mongoTemplate.findOne(any(Query.class), eq(Avaliacao.class))).thenReturn(null);
         assertTrue(service.avaliacaoStatus("prod", cliente).podeAvaliar());
 
         Avaliacao feita = new Avaliacao();
         feita.setEstrelas(4.5);
-        when(avaliacaoRepository.findByUsuarioIdAndProdutoId("u1", "prod")).thenReturn(Optional.of(feita));
+        when(mongoTemplate.findOne(any(Query.class), eq(Avaliacao.class))).thenReturn(feita);
         var status = service.avaliacaoStatus("prod", cliente);
         assertFalse(status.podeAvaliar());
         assertTrue(status.jaAvaliou());

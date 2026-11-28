@@ -22,7 +22,8 @@ public class Avaliacao {
     @MongoId(FieldType.OBJECT_ID)
     private String id;
 
-    @Field(name = "usuario_id", targetType = FieldType.OBJECT_ID)
+    // id do usuário como texto (aceita ObjectId e UUID); buscas usam MongoIds.variants
+    @Field("usuario_id")
     private String usuarioId;
 
     @Field(name = "produto_id", targetType = FieldType.OBJECT_ID)

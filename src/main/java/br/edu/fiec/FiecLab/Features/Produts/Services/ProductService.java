@@ -11,6 +11,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import br.edu.fiec.FiecLab.config.MongoIds;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -279,6 +280,10 @@ public class ProductService {
                     "Você só pode avaliar este produto depois que seu pedido com ele for pago.");
         }
 
+        if (avaliacaoDoUsuario(usuario, id).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Você já avaliou este produto.");
+        }
+
         // grava primeiro o "voto": o índice único barra uma segunda avaliação
         Avaliacao avaliacao = new Avaliacao();
         avaliacao.setUsuarioId(usuario.getId());
@@ -304,7 +309,7 @@ public class ProductService {
         if (usuario == null) {
             return new AvaliacaoStatusDTO(false, false, false, null);
         }
-        Optional<Avaliacao> existente = avaliacaoRepository.findByUsuarioIdAndProdutoId(usuario.getId(), id);
+        Optional<Avaliacao> existente = avaliacaoDoUsuario(usuario, id);
         boolean comprou = comprou(usuario, id);
         return new AvaliacaoStatusDTO(
                 comprou && existente.isEmpty(),
@@ -315,10 +320,17 @@ public class ProductService {
 
     /** true se existe pedido do usuário, com compra concluída, que contém o produto. */
     boolean comprou(User usuario, String produtoId) {
-        Query query = new Query(Criteria.where("usuarioId").is(usuario.getId())
+        Query query = new Query(Criteria.where("usuarioId").in(MongoIds.variants(usuario.getId()))
                 .and("status").in(COMPRA_CONCLUIDA)
                 .and("itens.produtoId").is(produtoId));
         return mongoTemplate.exists(query, Pedido.class);
+    }
+
+    /** Avaliação do usuário para o produto (usuario_id como texto ou ObjectId). */
+    private Optional<Avaliacao> avaliacaoDoUsuario(User usuario, String produtoId) {
+        Query query = new Query(Criteria.where("usuarioId").in(MongoIds.variants(usuario.getId()))
+                .and("produtoId").is(produtoId));
+        return Optional.ofNullable(mongoTemplate.findOne(query, Avaliacao.class));
     }
 
     private void applyDto(Product p, ProductDTO dto) {

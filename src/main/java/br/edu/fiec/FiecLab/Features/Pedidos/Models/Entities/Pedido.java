@@ -24,8 +24,10 @@ public class Pedido {
     @MongoId(FieldType.OBJECT_ID)
     private String id;
 
+    // id do usuário como texto: aceita ObjectId e ids em outro formato (ex.: UUID).
+    // Pedidos antigos têm esse campo como ObjectId; as buscas usam MongoIds.variants.
     @Indexed
-    @Field(name = "usuario_id", targetType = FieldType.OBJECT_ID)
+    @Field("usuario_id")
     private String usuarioId;
 
     // cópia do nome/e-mail do cliente no momento da compra (para o painel do admin)

@@ -23,6 +23,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import br.edu.fiec.FiecLab.config.MongoIds;
+import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -135,7 +137,11 @@ public class PedidoService {
     // ------------------------------------------------------------------
 
     public Page<PedidoDTO> listarMeus(User usuario, Pageable pageable) {
-        return pedidoRepository.findByUsuarioId(usuario.getId(), pageable).map(this::toDTO);
+        // aceita usuario_id gravado como texto (atual) ou ObjectId (pedidos antigos)
+        Query query = new Query(Criteria.where("usuarioId").in(MongoIds.variants(usuario.getId())));
+        long total = mongoTemplate.count(Query.of(query).limit(-1).skip(-1), Pedido.class);
+        List<Pedido> pagina = mongoTemplate.find(query.with(pageable), Pedido.class);
+        return PageableExecutionUtils.getPage(pagina, pageable, () -> total).map(this::toDTO);
     }
 
     public Page<PedidoDTO> listarTodos(User usuario, StatusPedido status, Pageable pageable) {

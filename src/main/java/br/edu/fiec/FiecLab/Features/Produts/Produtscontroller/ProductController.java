@@ -168,7 +168,7 @@ public class ProductController {
                     readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public McpSupport.McpPage<ProductDTO> mcpSearchDynamic(
             @McpToolParam(description = "Parte do nome do produto", required = false) String name,
-            @McpToolParam(description = "Categoria: REAGENTE, VIDRARIA, EQUIPAMENTO, EPI ou OUTROS",
+            @McpToolParam(description = "Categoria: HIGIENE, LIMPEZA ou CAMA_MESA_E_BANHO",
                     required = false) Categoria categoria,
             @McpToolParam(description = "Preço mínimo", required = false) BigDecimal minPrice,
             @McpToolParam(description = "Preço máximo", required = false) BigDecimal maxPrice,

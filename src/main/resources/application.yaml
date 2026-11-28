@@ -35,9 +35,13 @@ spring:
   config:
     import: optional:file:.env.local[.properties]
 
+  # Spring Boot 4: a conexão é spring.mongodb.uri (spring.data.mongodb.uri não é mais lida).
+  # A URI com usuário e senha fica no .env.local (fora do git) ou na variável MONGODB_URI.
+  mongodb:
+    uri: ${MONGODB_URI}
+
   data:
     mongodb:
-      uri: mongodb://localhost:27017/fieclab
       auto-index-creation: true
 
   # Configuração OAuth2
